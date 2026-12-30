@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "641849579447",
+    "project_id": "cricket-live-scorecard-224be",
+    "storage_bucket": "cricket-live-scorecard-224be.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:641849579447:android:cdefe711a78991fd75fa32",
+        "android_client_info": {
+          "package_name": "com.usman.cricketscorecard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDsdsWxqjICghxx6K5Zt2u0viw7h-1rdcA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var matches by remember { mutableStateOf<List<MatchState>>(emptyList()) }
+                var isSyncing by remember { mutableStateOf(true) }
                 var screen by remember { mutableStateOf(ScreenMode.HOME) }
                 var viewerFilter by remember { mutableStateOf("ALL") }
                 var draft by remember { mutableStateOf(MatchDraft()) }
@@ -52,13 +53,15 @@ class MainActivity : ComponentActivity() {
                                     child.getValue(MatchState::class.java)?.copy(matchId = child.key ?: "")
                                 }.getOrNull()
                             }
-                            if (remote.isNotEmpty()) {
-                                matches = remote.sortedByDescending { it.updatedAt }
-                            }
+                            matches = remote.sortedByDescending { it.updatedAt }
+                            isSyncing = false
                         }
 
-                        override fun onCancelled(error: DatabaseError) = Unit
+                        override fun onCancelled(error: DatabaseError) {
+                            isSyncing = false
+                        }
                     }
+                    matchesRef?.keepSynced(true)
                     matchesRef?.addValueEventListener(listener)
                     onDispose { listener.let { matchesRef?.removeEventListener(it) } }
                 }
@@ -78,6 +81,7 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     ScreenMode.HOME -> RoleHomeScreen(
                         matches = matches,
+                        isSyncing = isSyncing,
                         onOpenLive = { viewerFilter = "ALL"; screen = ScreenMode.VIEWER_LIST },
                         onStartNewMatch = { draft = MatchDraft(); screen = ScreenMode.MATCH_DETAILS },
                         onOpenScorecard = {
@@ -155,6 +159,7 @@ class MainActivity : ComponentActivity() {
 
                     ScreenMode.VIEWER_LIST -> ViewerMatchesScreen(
                         matches = matches,
+                        isSyncing = isSyncing,
                         initialFilter = viewerFilter,
                         onBack = { screen = ScreenMode.HOME },
                         onOpenScorecard = { m -> activeMatchId = m.matchId; screen = ScreenMode.VIEWER_MATCH },
@@ -206,30 +211,7 @@ class MainActivity : ComponentActivity() {
                                     } else current.bowlerName
 
                                     val updated = if (switchInnings) {
-                                        current.copy(
-                                            inningsNumber = 2,
-                                            innings1Runs = current.runs,
-                                            innings1Balls = current.legalBalls,
-                                            innings1BattingTeam = current.battingTeam,
-                                            targetRuns = current.runs + 1,
-                                            battingTeam = if (current.battingTeam == current.teamA) current.teamB else current.teamA,
-                                            bowlingTeam = if (current.battingTeam == current.teamA) current.teamA else current.teamB,
-                                            runs = 0,
-                                            wickets = 0,
-                                            legalBalls = 0,
-                                            extras = 0,
-                                            byes = 0,
-                                            legByes = 0,
-                                            wides = 0,
-                                            noBalls = 0,
-                                            isFreeHit = false,
-                                            recentBalls = emptyList(),
-                                            currentOverBalls = emptyList(),
-                                            currentOverRuns = 0,
-                                            currentOverWickets = 0,
-                                            status = status,
-                                            updatedAt = System.currentTimeMillis()
-                                        )
+                                        ScoreEngine.startSecondInnings(current)
                                     } else {
                                         current.copy(
                                             strikerName = updatedStriker,

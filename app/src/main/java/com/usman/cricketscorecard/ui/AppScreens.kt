@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,11 +22,12 @@ import com.usman.cricketscorecard.engine.BallEvent
 import com.usman.cricketscorecard.model.*
 import java.util.Locale
 
-private val DeepGreenBg = Color(0xFF073326)
-private val DeepGreenDark = Color(0xFF031711)
-private val TopBarGreen = Color(0xFF0E5A42)
-private val GoldAccent = Color(0xFFF59E0B)
-private val MintSurface = Color(0xFFEDF6F2)
+private val StadiumBg = Color(0xFF05261C)
+private val StadiumDark = Color(0xFF02120D)
+private val EmeraldCard = Color(0xFF0D4E39)
+private val Gold = Color(0xFFF59E0B)
+private val GoldLight = Color(0xFFFDE68A)
+private val SurfaceSoft = Color(0xFFF1F7F4)
 
 data class MatchDraft(
     val eventName: String = "",
@@ -42,6 +44,7 @@ data class MatchDraft(
 @Composable
 fun RoleHomeScreen(
     matches: List<MatchState>,
+    isSyncing: Boolean,
     onOpenLive: () -> Unit,
     onStartNewMatch: () -> Unit,
     onOpenScorecard: () -> Unit,
@@ -50,53 +53,60 @@ fun RoleHomeScreen(
     onOpenPointsTable: () -> Unit,
     onManageTeams: () -> Unit
 ) {
-    val liveCount = matches.count { it.status == MatchStatus.LIVE.name }
+    val liveMatches = matches.filter { it.status == MatchStatus.LIVE.name }
     val completedCount = matches.count { it.status == MatchStatus.COMPLETED.name }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(DeepGreenBg, DeepGreenDark)))
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .background(Brush.verticalGradient(listOf(StadiumBg, StadiumDark)))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = TopBarGreen,
-            border = BorderStroke(1.8.dp, GoldAccent),
-            modifier = Modifier.padding(bottom = 14.dp)
+            shape = RoundedCornerShape(20.dp),
+            color = EmeraldCard,
+            border = BorderStroke(1.8.dp, Gold),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("LIVE CRICKET", color = GoldAccent, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-                Text("SCORECARD & LEAGUE", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-                Text("LIVE: $liveCount  •  SAVED: $completedCount", color = GoldAccent.copy(alpha = 0.9f), style = MaterialTheme.typography.labelSmall)
+                Text("LIVE CRICKET STADIUM", color = Gold, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                Text("SCORECARD • NRR • ARCHIVE", color = GoldLight, style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(onClick = onOpenLive, label = { Text("LIVE: ${liveMatches.size}") })
+                    AssistChip(onClick = onLoadHistory, label = { Text("SAVED: $completedCount") })
+                }
+                if (isSyncing) {
+                    Text("Syncing live matches...", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
 
-        val buttons = listOf(
-            "LIVE & SAVED MATCHES" to onOpenLive,
-            "START A NEW MATCH (CUSTOM OV)" to onStartNewMatch,
-            "SCORECARD" to onOpenScorecard,
+        val items = listOf(
+            "LIVE MATCHES & SCOREBOARD" to onOpenLive,
+            "START NEW MATCH (ANY OVERS)" to onStartNewMatch,
+            "SCORER CONSOLE" to onOpenScorecard,
             "POINTS TABLE & NRR" to onOpenPointsTable,
-            "RESUME MATCH" to onResumeMatch,
+            "RESUME LIVE MATCH" to onResumeMatch,
             "MATCH ARCHIVE / HISTORY" to onLoadHistory,
-            "MANAGE TEAMS AND PLAYING XI" to onManageTeams
+            "TEAMS & SETUP" to onManageTeams
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
-            buttons.forEachIndexed { idx, (label, action) ->
-                val isGold = idx in listOf(0, 2, 3)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            items.forEachIndexed { idx, (label, action) ->
+                val highlight = idx in listOf(0, 1, 3)
                 OutlinedButton(
                     onClick = action,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.5.dp, if (isGold) GoldAccent else Color.White.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.5.dp, if (highlight) Gold else Color.White.copy(alpha = 0.45f)),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isGold) GoldAccent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.04f),
-                        contentColor = if (isGold) GoldAccent else Color.White
+                        containerColor = if (highlight) Gold.copy(alpha = 0.16f) else EmeraldCard.copy(alpha = 0.55f),
+                        contentColor = if (highlight) GoldLight else Color.White
                     ),
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
@@ -115,26 +125,26 @@ fun MatchDetailsScreen(
     onNext: () -> Unit
 ) {
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = TopBarGreen,
+        focusedBorderColor = EmeraldCard,
         unfocusedBorderColor = Color(0xFF94A3B8),
-        focusedLabelColor = TopBarGreen,
+        focusedLabelColor = EmeraldCard,
         focusedContainerColor = Color.White,
         unfocusedContainerColor = Color.White
     )
 
-    Column(modifier = Modifier.fillMaxSize().background(MintSurface)) {
-        Surface(color = TopBarGreen, modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().background(SurfaceSoft)) {
+        Surface(color = StadiumBg, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("Back", color = GoldAccent, fontWeight = FontWeight.Bold) }
-                Text("Match Details", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onBack) { Text("Back", color = Gold, fontWeight = FontWeight.Bold) }
+                Text("Match Setup", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
         }
 
         Column(modifier = Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(draft.eventName, { onDraftChange(draft.copy(eventName = it)) }, label = { Text("League / Tournament / Series") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(draft.tournamentStage, { onDraftChange(draft.copy(tournamentStage = it)) }, label = { Text("Tournament Stage") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(draft.battingTeam, { onDraftChange(draft.copy(battingTeam = it)) }, label = { Text("Batting Team Name") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(draft.bowlingTeam, { onDraftChange(draft.copy(bowlingTeam = it)) }, label = { Text("Bowling Team Name") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(draft.eventName, { onDraftChange(draft.copy(eventName = it)) }, label = { Text("League / Tournament") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(draft.tournamentStage, { onDraftChange(draft.copy(tournamentStage = it)) }, label = { Text("Match Label / Stage") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(draft.battingTeam, { onDraftChange(draft.copy(battingTeam = it)) }, label = { Text("Team A (1st Batting)") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(draft.bowlingTeam, { onDraftChange(draft.copy(bowlingTeam = it)) }, label = { Text("Team B (2nd Batting)") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(draft.tossWonBy, { onDraftChange(draft.copy(tossWonBy = it)) }, label = { Text("Toss Won By") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(draft.venue, { onDraftChange(draft.copy(venue = it)) }, label = { Text("Venue") }, colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true)
 
@@ -146,29 +156,25 @@ fun MatchDetailsScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 listOf(5, 10, 20, 50).forEach { preset ->
-                    FilterChip(
-                        selected = draft.overs == preset.toString(),
-                        onClick = { onDraftChange(draft.copy(overs = preset.toString())) },
-                        label = { Text("$preset Ov") }
-                    )
+                    FilterChip(selected = draft.overs == preset.toString(), onClick = { onDraftChange(draft.copy(overs = preset.toString())) }, label = { Text("$preset Ov") })
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(draft.overs, { onDraftChange(draft.copy(overs = it)) }, label = { Text("Overs (Any Number)") }, colors = fieldColors, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(draft.overs, { onDraftChange(draft.copy(overs = it)) }, label = { Text("Overs (Custom)") }, colors = fieldColors, modifier = Modifier.weight(1f), singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = draft.isFinal, onCheckedChange = { onDraftChange(draft.copy(isFinal = it)) })
-                    Text("Final", color = DeepGreenBg, fontWeight = FontWeight.SemiBold)
+                    Text("Final", color = StadiumBg, fontWeight = FontWeight.SemiBold)
                 }
             }
 
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = onNext,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DeepGreenBg, contentColor = GoldAccent),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = StadiumBg, contentColor = Gold),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) { Text("NEXT", fontWeight = FontWeight.Bold) }
+            ) { Text("NEXT: PLAYERS XI", fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -184,18 +190,18 @@ fun PlayersSetupScreen(
     var nonStriker by remember { mutableStateOf("") }
     var bowler by remember { mutableStateOf("") }
 
-    Column(modifier = Modifier.fillMaxSize().background(MintSurface)) {
-        Surface(color = TopBarGreen, modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().background(SurfaceSoft)) {
+        Surface(color = StadiumBg, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack) { Text("Back", color = GoldAccent, fontWeight = FontWeight.Bold) }
-                Text("Enter your Players Names", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onBack) { Text("Back", color = Gold, fontWeight = FontWeight.Bold) }
+                Text("Opening Players", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
         }
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("$battingTeam Batsmen", color = DeepGreenBg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(striker, { striker = it }, label = { Text("Batsman 1 Name (FACING)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(nonStriker, { nonStriker = it }, label = { Text("Batsman 2 Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Text("$bowlingTeam Bowler", color = DeepGreenBg, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text("$battingTeam Openers", color = StadiumBg, fontWeight = FontWeight.Bold)
+            OutlinedTextField(striker, { striker = it }, label = { Text("Striker (Facing)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(nonStriker, { nonStriker = it }, label = { Text("Non-Striker") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Text("$bowlingTeam Opening Bowler", color = StadiumBg, fontWeight = FontWeight.Bold)
             OutlinedTextField(bowler, { bowler = it }, label = { Text("Bowler Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(
                 onClick = {
@@ -205,10 +211,10 @@ fun PlayersSetupScreen(
                         bowler.trim().ifEmpty { "Bowler 1" }
                     )
                 },
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DeepGreenBg, contentColor = GoldAccent),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = StadiumBg, contentColor = Gold),
                 modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) { Text("START MATCH", fontWeight = FontWeight.Bold) }
+            ) { Text("START LIVE MATCH", fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -216,6 +222,7 @@ fun PlayersSetupScreen(
 @Composable
 fun ViewerMatchesScreen(
     matches: List<MatchState>,
+    isSyncing: Boolean,
     initialFilter: String = "ALL",
     onBack: () -> Unit,
     onOpenScorecard: (MatchState) -> Unit,
@@ -226,13 +233,12 @@ fun ViewerMatchesScreen(
         when (filter) {
             "LIVE" -> matches.filter { it.status == MatchStatus.LIVE.name }
             "COMPLETED" -> matches.filter { it.status == MatchStatus.COMPLETED.name }
-            "UPCOMING" -> matches.filter { it.status == MatchStatus.UPCOMING.name }
             else -> matches
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(MintSurface)) {
-        Surface(color = TopBarGreen, modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().background(SurfaceSoft)) {
+        Surface(color = StadiumBg, modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -240,32 +246,50 @@ fun ViewerMatchesScreen(
             ) {
                 Text("Live & Saved Matches", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Row {
-                    TextButton(onClick = onOpenPointsTable) { Text("Points", color = GoldAccent, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onOpenPointsTable) { Text("Points", color = Gold, fontWeight = FontWeight.Bold) }
                     TextButton(onClick = onBack) { Text("Home", color = Color.White) }
                 }
             }
         }
 
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                listOf("ALL", "LIVE", "COMPLETED", "UPCOMING").forEach { tab ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("ALL", "LIVE", "COMPLETED").forEach { tab ->
                     FilterChip(selected = filter == tab, onClick = { filter = tab }, label = { Text(tab) })
                 }
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(filtered, key = { it.matchId }) { m ->
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, if (m.status == MatchStatus.LIVE.name) GoldAccent else TopBarGreen.copy(alpha = 0.25f)),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenScorecard(m) }
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            val badge = if (m.isFinal) "FINAL • ${m.status}" else m.status
-                            Text("${m.eventName.ifBlank { "League" }} • ${m.matchLabel} • $badge", color = TopBarGreen, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                            Text("${m.teamA} vs ${m.teamB}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                            Text("${m.battingTeam}: ${m.runs}/${m.wickets} (${m.oversText}/${m.totalOversLimit} ov)", style = MaterialTheme.typography.bodyMedium)
-                            if (m.resultSummary.isNotBlank()) {
-                                Text(m.resultSummary, color = GoldAccent, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+
+            if (filtered.isEmpty()) {
+                Card(shape = RoundedCornerShape(12.dp)) {
+                    Text(
+                        if (isSyncing) "Loading matches from Firebase..." else "Is filter mein abhi koi match nahi hai.",
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filtered, key = { it.matchId }) { m ->
+                        val isLive = m.status == MatchStatus.LIVE.name
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(if (isLive) 1.6.dp else 1.dp, if (isLive) Gold else StadiumBg.copy(alpha = 0.2f)),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenScorecard(m) }
+                        ) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (isLive) Box(Modifier.size(8.dp).background(Color(0xFFEF4444), CircleShape))
+                                    Text(
+                                        "${m.eventName.ifBlank { "League" }} • Inn ${m.inningsNumber} • ${if (m.isFinal) "FINAL " else ""}${m.status}",
+                                        color = EmeraldCard,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                                Text("${m.teamA} vs ${m.teamB}", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                                Text("${m.battingTeam}: ${m.runs}/${m.wickets} (${m.oversText}/${m.totalOversLimit} ov)", fontWeight = FontWeight.SemiBold)
+                                if (m.resultSummary.isNotBlank()) {
+                                    Text(m.resultSummary, color = Gold, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
@@ -288,11 +312,11 @@ fun PointsTableScreen(
         LeagueCalculator.buildStandings(matches, if (selectedLeague == "ALL LEAGUES") null else selectedLeague)
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(MintSurface)) {
-        Surface(color = TopBarGreen, modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().background(SurfaceSoft)) {
+        Surface(color = StadiumBg, modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Points Table & NRR", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onBack) { Text("Home", color = GoldAccent, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = onBack) { Text("Home", color = Gold, fontWeight = FontWeight.Bold) }
             }
         }
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,25 +325,25 @@ fun PointsTableScreen(
                     FilterChip(selected = selectedLeague == lg, onClick = { selectedLeague = lg }, label = { Text(lg) })
                 }
             }
-            Surface(color = DeepGreenBg, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = StadiumBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    Text("TEAM", color = GoldAccent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.2f))
+                    Text("TEAM", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.2f))
                     Text("P", color = Color.White, modifier = Modifier.weight(0.6f))
                     Text("W", color = Color.White, modifier = Modifier.weight(0.6f))
                     Text("L", color = Color.White, modifier = Modifier.weight(0.6f))
-                    Text("PTS", color = GoldAccent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.8f))
+                    Text("PTS", color = Gold, fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.8f))
                     Text("NRR", color = Color.White, modifier = Modifier.weight(1.1f))
                 }
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(standings) { row ->
-                    Card(shape = RoundedCornerShape(8.dp)) {
+                    Card(shape = RoundedCornerShape(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp)) {
                             Text(row.teamName, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2.2f))
                             Text("${row.played}", modifier = Modifier.weight(0.6f))
                             Text("${row.won}", modifier = Modifier.weight(0.6f))
                             Text("${row.lost}", modifier = Modifier.weight(0.6f))
-                            Text("${row.points}", fontWeight = FontWeight.ExtraBold, color = TopBarGreen, modifier = Modifier.weight(0.8f))
+                            Text("${row.points}", fontWeight = FontWeight.ExtraBold, color = EmeraldCard, modifier = Modifier.weight(0.8f))
                             Text(String.format(Locale.US, "%+.2f", row.nrr), modifier = Modifier.weight(1.1f))
                         }
                     }
@@ -346,32 +370,39 @@ fun ScorecardScreen(
     var showPlayerDialog by remember { mutableStateOf(false) }
     var viewTab by remember { mutableStateOf("LIVE") }
 
-    Column(modifier = Modifier.fillMaxSize().background(MintSurface)) {
-        Surface(color = TopBarGreen, modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().background(SurfaceSoft)) {
+        Surface(color = StadiumBg, modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) { Text("Back", color = GoldAccent, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onBack) { Text("Back", color = Gold, fontWeight = FontWeight.Bold) }
                     Text("${state.battingTeam} • Inn ${state.inningsNumber} • ${state.status}", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 }
                 if (isScorer) {
-                    TextButton(onClick = { showPlayerDialog = true }) { Text("Players", color = GoldAccent) }
+                    TextButton(onClick = { showPlayerDialog = true }) { Text("Players", color = Gold) }
                 }
             }
         }
 
         LazyColumn(modifier = Modifier.weight(1f).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = DeepGreenBg, contentColor = Color.White), shape = RoundedCornerShape(12.dp)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${state.eventName.ifBlank { "Match" }} • ${state.teamA} vs ${state.teamB}", color = GoldAccent, fontWeight = FontWeight.Bold)
-                        Text("${state.battingTeam}: ${state.runs}/${state.wickets} (${state.oversText}/${state.totalOversLimit} ov)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = StadiumBg, contentColor = Color.White),
+                    border = BorderStroke(1.4.dp, Gold),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${state.eventName.ifBlank { "Match" }} • ${state.teamA} vs ${state.teamB}", color = Gold, fontWeight = FontWeight.Bold)
+                        Text("${state.battingTeam}: ${state.runs}/${state.wickets} (${state.oversText}/${state.totalOversLimit} ov)", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        if (state.inningsNumber >= 2 && state.targetRuns > 0) {
+                            Text("1st Inn: ${state.innings1BattingTeam} ${state.innings1Runs}  •  Target: ${state.targetRuns}", color = GoldLight, style = MaterialTheme.typography.bodySmall)
+                        }
                         Text("CRR ${String.format(Locale.US, "%.2f", state.crr)}  •  RRR ${String.format(Locale.US, "%.2f", state.rrr)}  •  Extras ${state.extras}", style = MaterialTheme.typography.bodySmall)
                         if (state.resultSummary.isNotBlank()) {
-                            Text(state.resultSummary, color = GoldAccent, fontWeight = FontWeight.Bold)
+                            Text(state.resultSummary, color = Gold, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
@@ -379,7 +410,7 @@ fun ScorecardScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("LIVE" to "Scorecard", "OVERS" to "Over-by-Over (${state.overHistory.size})", "FULL" to "All Stats").forEach { (key, title) ->
+                    listOf("LIVE" to "Scorecard", "OVERS" to "Overs (${state.overHistory.size})", "FULL" to "All Stats").forEach { (key, title) ->
                         FilterChip(selected = viewTab == key, onClick = { viewTab = key }, label = { Text(title) })
                     }
                 }
@@ -390,17 +421,17 @@ fun ScorecardScreen(
                     item { Text("Abhi koi over complete nahi hua.") }
                 } else {
                     items(state.overHistory.reversed()) { ov ->
-                        Card(shape = RoundedCornerShape(10.dp)) {
+                        Card(shape = RoundedCornerShape(12.dp)) {
                             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Inn ${ov.inningsNumber} • Over ${ov.overNumber} • Bowler: ${ov.bowlerName}", fontWeight = FontWeight.Bold, color = TopBarGreen)
-                                Text("Runs: ${ov.runsInOver}  •  Wickets: ${ov.wicketsInOver}  •  Balls: ${ov.balls.joinToString(" ")}")
+                                Text("Inn ${ov.inningsNumber} • Over ${ov.overNumber} • ${ov.bowlerName}", fontWeight = FontWeight.Bold, color = EmeraldCard)
+                                Text("Runs: ${ov.runsInOver}  •  Wkts: ${ov.wicketsInOver}  •  Balls: ${ov.balls.joinToString(" ")}")
                             }
                         }
                     }
                 }
             } else {
                 item {
-                    Text("Batting", fontWeight = FontWeight.Bold, color = DeepGreenBg)
+                    Text("Batting", fontWeight = FontWeight.Bold, color = StadiumBg)
                     val list = if (viewTab == "FULL") state.batters.values.toList() else state.batters.values.toList().takeLast(4)
                     list.forEach { p ->
                         val mark = if (p.name == state.strikerName) "● " else if (p.name == state.nonStrikerName) "○ " else ""
@@ -415,7 +446,7 @@ fun ScorecardScreen(
                 }
 
                 item {
-                    Text("Bowling", fontWeight = FontWeight.Bold, color = DeepGreenBg)
+                    Text("Bowling", fontWeight = FontWeight.Bold, color = StadiumBg)
                     val list = if (viewTab == "FULL") state.bowlers.values.toList() else state.bowlers.values.toList().takeLast(3)
                     list.forEach { b ->
                         val mark = if (b.name == state.bowlerName) "* " else ""
@@ -434,14 +465,14 @@ fun ScorecardScreen(
             }
         }
 
-        if (isScorer) {
-            val padShape = RoundedCornerShape(6.dp)
+        if (isScorer && state.status != MatchStatus.COMPLETED.name) {
+            val padShape = RoundedCornerShape(8.dp)
             Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("7", "5", "6", "4", "1").forEach { label ->
                         val r = label.toInt()
                         val bg = when (r) {
-                            6 -> DeepGreenBg
+                            6 -> StadiumBg
                             4 -> Color(0xFF65A30D)
                             else -> Color(0xFF64748B)
                         }
@@ -478,7 +509,7 @@ fun ScorecardScreen(
                     Button(
                         onClick = onSwapStrike,
                         shape = padShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = DeepGreenBg, contentColor = GoldAccent),
+                        colors = ButtonDefaults.buttonColors(containerColor = StadiumBg, contentColor = Gold),
                         modifier = Modifier.weight(1f).height(46.dp),
                         contentPadding = PaddingValues(0.dp)
                     ) { Text("SWAP", fontWeight = FontWeight.Bold) }
@@ -500,7 +531,7 @@ fun ScorecardScreen(
                             onClick = { extraMode = if (selected) "NORMAL" else mode },
                             shape = padShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (selected) GoldAccent else if (mode == "NB") Color(0xFFEF4444) else Color(0xFF94A3B8),
+                                containerColor = if (selected) Gold else if (mode == "NB") Color(0xFFEF4444) else Color(0xFF94A3B8),
                                 contentColor = Color.White
                             ),
                             modifier = Modifier.weight(1f).height(46.dp),

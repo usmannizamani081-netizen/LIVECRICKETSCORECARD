@@ -21,7 +21,40 @@ data class BallEvent(
 
 object ScoreEngine {
 
+    fun startSecondInnings(state: MatchState): MatchState {
+        val nextBat = if (state.battingTeam == state.teamA) state.teamB else state.teamA
+        val nextBowl = if (state.battingTeam == state.teamA) state.teamA else state.teamB
+        val target = state.runs + 1
+        return state.copy(
+            inningsNumber = 2,
+            innings1Runs = state.runs,
+            innings1Balls = state.legalBalls,
+            innings1BattingTeam = state.battingTeam,
+            targetRuns = target,
+            battingTeam = nextBat,
+            bowlingTeam = nextBowl,
+            runs = 0,
+            wickets = 0,
+            legalBalls = 0,
+            extras = 0,
+            byes = 0,
+            legByes = 0,
+            wides = 0,
+            noBalls = 0,
+            isFreeHit = false,
+            recentBalls = emptyList(),
+            currentOverBalls = emptyList(),
+            currentOverRuns = 0,
+            currentOverWickets = 0,
+            status = MatchStatus.LIVE.name,
+            resultSummary = "Target: $target in ${state.totalOversLimit} ov",
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
     fun applyEvent(state: MatchState, event: BallEvent): MatchState {
+        if (state.status == MatchStatus.COMPLETED.name) return state
+
         val batters = state.batters.toMutableMap()
         val bowlers = state.bowlers.toMutableMap()
 
@@ -73,6 +106,8 @@ object ScoreEngine {
             else -> batRuns.toString()
         }
 
+        val newRuns = state.runs + totalBallRuns
+        val newWickets = state.wickets + if (actualWicket) 1 else 0
         val newLegalBalls = state.legalBalls + if (isLegalBall) 1 else 0
         val overDone = isLegalBall && (newLegalBalls % 6 == 0)
 
@@ -126,25 +161,12 @@ object ScoreEngine {
         }
 
         val maxBalls = state.totalOversLimit.coerceAtLeast(1) * 6
-        val targetReached = state.inningsNumber >= 2 && state.targetRuns > 0 && (state.runs + totalBallRuns) >= state.targetRuns
-        val allOut = (state.wickets + if (actualWicket) 1 else 0) >= 10
+        val allOut = newWickets >= 10
         val oversFinished = newLegalBalls >= maxBalls
 
-        val nextStatus = when {
-            state.inningsNumber >= 2 && (targetReached || allOut || oversFinished) -> MatchStatus.COMPLETED.name
-            else -> MatchStatus.LIVE.name
-        }
-
-        val nextResult = when {
-            nextStatus != MatchStatus.COMPLETED.name -> state.resultSummary
-            targetReached -> "${state.battingTeam} won by ${10 - (state.wickets + if (actualWicket) 1 else 0)} wkts"
-            (state.runs + totalBallRuns) < state.targetRuns - 1 -> "${state.bowlingTeam} won by ${(state.targetRuns - 1) - (state.runs + totalBallRuns)} runs"
-            else -> "Match Tied"
-        }
-
-        return state.copy(
-            runs = state.runs + totalBallRuns,
-            wickets = state.wickets + if (actualWicket) 1 else 0,
+        val baseState = state.copy(
+            runs = newRuns,
+            wickets = newWickets,
             legalBalls = newLegalBalls,
             extras = state.extras + extraRuns,
             byes = state.byes + byeRuns,
@@ -162,9 +184,38 @@ object ScoreEngine {
             overHistory = overHistory,
             batters = batters,
             bowlers = bowlers,
-            status = nextStatus,
-            resultSummary = nextResult,
             updatedAt = System.currentTimeMillis()
+        )
+
+        if (state.inningsNumber == 1) {
+            if (oversFinished || allOut) {
+                return startSecondInnings(baseState)
+            }
+            return baseState.copy(status = MatchStatus.LIVE.name)
+        }
+
+        val target = state.targetRuns.coerceAtLeast(state.innings1Runs + 1)
+        val targetReached = newRuns >= target
+        val innings2Ended = targetReached || allOut || oversFinished
+
+        if (!innings2Ended) {
+            return baseState.copy(
+                targetRuns = target,
+                status = MatchStatus.LIVE.name,
+                resultSummary = "Need ${(target - newRuns).coerceAtLeast(0)} in ${(maxBalls - newLegalBalls).coerceAtLeast(0)} balls"
+            )
+        }
+
+        val result = when {
+            newRuns >= target -> "${state.battingTeam} WON by ${10 - newWickets} wkts"
+            newRuns == target - 1 -> "MATCH TIED (${newRuns}/${newWickets})"
+            else -> "${state.bowlingTeam} WON by ${(target - 1) - newRuns} runs"
+        }
+
+        return baseState.copy(
+            targetRuns = target,
+            status = MatchStatus.COMPLETED.name,
+            resultSummary = result
         )
     }
 
